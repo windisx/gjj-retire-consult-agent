@@ -191,11 +191,20 @@ function byId(id: string): PolicyDocEntry {
   return entry;
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  national: '国家通用规定',
+  city: '地方规定',
+  concept: '概念辨析',
+  special: '特殊情形',
+  fallback: '未收录城市适用说明',
+  'anti-fraud': '防骗预警',
+};
+
 function toSource(e: PolicyDocEntry): PolicySource {
   return {
     kbId: e.id,
     title: e.docName,
-    clause: e.clause ?? e.category,
+    clause: e.clause ?? CATEGORY_LABELS[e.category] ?? e.category,
     scope: e.scope,
     sourceName: e.issuer,
     sourceUrl: e.sourceUrl,

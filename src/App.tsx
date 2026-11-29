@@ -7,7 +7,7 @@ import ChatPanel from './components/ChatPanel.tsx';
 import type { UiMessage } from './components/ChatPanel.tsx';
 import ConditionBoard from './components/ConditionBoard.tsx';
 import KnowledgeTab from './components/KnowledgeTab.tsx';
-import SelfTestDashboard from './components/SelfTestDashboard.tsx';
+import EvalDashboard from './components/EvalDashboard.tsx';
 import { stopAllSpeech } from './components/TtsButton.tsx';
 
 type Tab = 'chat' | 'knowledge' | 'selftest';
@@ -176,22 +176,7 @@ export default function App() {
           </div>
         )}
         {tab === 'knowledge' && <KnowledgeTab />}
-        {tab === 'selftest' && (
-          <div className="space-y-4">
-            <p
-              className="border px-4 py-3 text-sm font-semibold"
-              style={{
-                borderColor: '#fcd34d',
-                background: '#fffbeb',
-                color: '#92400e',
-                borderRadius: 'var(--site-radius)',
-              }}
-            >
-              验收报告框架占位：通过率汇总、失败案例人工复核记录与报告导出将在 Step 5 完善。下方自测看板可立即运行 55 条用例。
-            </p>
-            <SelfTestDashboard />
-          </div>
-        )}
+        {tab === 'selftest' && <EvalDashboard />}
       </main>
 
       <footer
