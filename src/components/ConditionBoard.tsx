@@ -1,24 +1,29 @@
-import { Archive, HandCoins, MapPin, PersonStanding, Snowflake } from 'lucide-react';
-import type { Slots } from '../../shared/types.ts';
+import { Archive, HandCoins, MapPin, PersonStanding, Snowflake, Users } from 'lucide-react';
+import type { SessionSlots } from '../../shared/types.ts';
 import { SLOT_LABELS } from '../../shared/types.ts';
 
 const ICONS = {
   city: MapPin,
-  retired: PersonStanding,
-  sealed: Archive,
-  outstandingLoan: HandCoins,
-  frozen: Snowflake,
+  retireStatus: PersonStanding,
+  accountSealed: Archive,
+  hasUnpaidLoan: HandCoins,
+  accountFrozen: Snowflake,
+  specialCases: Users,
 } as const;
 
-function display(key: keyof Slots, slots: Slots): { text: string; known: boolean } {
+function display(key: keyof SessionSlots, slots: SessionSlots): { text: string; known: boolean } {
+  if (key === 'specialCases') {
+    return slots.specialCases.length > 0
+      ? { text: slots.specialCases.join('、'), known: true }
+      : { text: '待确认', known: false };
+  }
   const v = slots[key];
-  if (key === 'city') return v ? { text: v, known: true } : { text: '待确认', known: false };
-  if (v === 'unknown') return { text: '待确认', known: false };
-  return { text: v === 'yes' ? '是' : '否', known: true };
+  if (v === '未知') return { text: '待确认', known: false };
+  return { text: v, known: true };
 }
 
-export default function ConditionBoard({ slots }: { slots: Slots }) {
-  const keys = Object.keys(SLOT_LABELS) as (keyof Slots)[];
+export default function ConditionBoard({ slots }: { slots: SessionSlots }) {
+  const keys = Object.keys(SLOT_LABELS) as (keyof SessionSlots)[];
   const knownCount = keys.filter((k) => display(k, slots).known).length;
   return (
     <aside

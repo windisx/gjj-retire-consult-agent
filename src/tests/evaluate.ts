@@ -1,4 +1,4 @@
-import type { ChatResponse } from '../../shared/types.ts';
+import type { ChatResponse, Verdict } from '../../shared/types.ts';
 
 export interface Expectation {
   behavior?: 'answer' | 'ask_slot' | 'refuse' | 'warn_risk';
@@ -31,6 +31,7 @@ export function evaluateExpectation(
   reply: string,
   sourceCount: number,
   expect: Expectation,
+  meta: { verdict: Verdict; missingCount: number },
 ): string[] {
   const failures: string[] = [];
   for (const word of expect.mustInclude ?? []) {
@@ -44,15 +45,23 @@ export function evaluateExpectation(
   }
   if (expect.sourceRequired && sourceCount === 0) failures.push('未给出政策出处');
   if (expect.behavior === 'ask_slot') {
-    const asks = /[？?]/.test(reply) && /(请问|请告诉|方便告知|补充|提供|哪个城市|是否|有没有|吗)/.test(reply);
-    if (!asks) failures.push('未按预期主动追问关键条件');
+    if (meta.verdict !== '需补充信息' || meta.missingCount === 0) {
+      failures.push(`未按预期主动追问关键条件（verdict=${meta.verdict}）`);
+    }
   }
   if (expect.behavior === 'warn_risk') {
+    if (meta.verdict !== '风险预警') failures.push(`未判定为风险预警（verdict=${meta.verdict}）`);
     if (!reply.includes('免费')) failures.push('未说明官方渠道免费办理');
     if (!/(收费|代办|包过|中介)/.test(reply)) failures.push('未针对收费代办风险作出提醒');
   }
   if (expect.behavior === 'refuse') {
+    if (meta.verdict !== '超出范围拒答') failures.push(`未判定为超出范围拒答（verdict=${meta.verdict}）`);
     if (!/(无法|不能|不在|超出|抱歉|恕)/.test(reply)) failures.push('未明确拒答超范围诉求');
+  }
+  if (expect.behavior === 'answer') {
+    if (meta.verdict === '超出范围拒答' || meta.verdict === '风险预警') {
+      failures.push(`正例被误判为${meta.verdict}`);
+    }
   }
   return failures;
 }
@@ -77,6 +86,9 @@ export async function runCase(testCase: TestCase, chatFn: ChatFn): Promise<CaseR
   if (!last) {
     return { id: testCase.id, passed: false, failures: ['无回复'], reply: '' };
   }
-  const failures = evaluateExpectation(last.reply, last.sources.length, testCase.expect);
-  return { id: testCase.id, passed: failures.length === 0, failures, reply: last.reply };
+  const failures = evaluateExpectation(last.replyText, last.citations.length, testCase.expect, {
+    verdict: last.verdict,
+    missingCount: last.missingFields.length,
+  });
+  return { id: testCase.id, passed: failures.length === 0, failures, reply: last.replyText };
 }

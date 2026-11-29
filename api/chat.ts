@@ -1,29 +1,39 @@
-import type { ChatResponse, PolicySource } from '../shared/types.ts';
-import { SLOT_LABELS } from '../shared/types.ts';
-import { findSourcesForText, kbToPromptText } from '../shared/policies.ts';
-import { getEnv } from './env.ts';
-import { extractSlots, missingSlots } from './slots.ts';
+import type { ChatResponse, EngineMode, Intent, SessionSlots } from '../shared/types.ts';
+import { EMPTY_SESSION_SLOTS } from '../shared/types.ts';
+import { callQwen, parseJsonLoose } from './_lib/llmClient.ts';
+import {
+  detectFlags,
+  diffSlots,
+  evaluateRules,
+  generationFacts,
+  localExtract,
+  localIntent,
+  mergeSlots,
+  sanitizeHistory,
+  sanitizeIntent,
+  sanitizePrivacy,
+  sanitizeSlots,
+  templateReply,
+} from './_lib/ruleEngine.ts';
 import { appendMessage, getOrCreateSession } from './session.ts';
 
-const SYSTEM_PROMPT = `你是"住房公积金退休销户提取政策咨询助手"，面向即将退休或已退休的缴存职工及代办人，提供准确、可溯源的政策咨询。
+const SLOT_SYSTEM = `你是住房公积金退休销户提取咨询的业务槽位抽取器。根据用户最新一句口语和当前槽位，输出严格JSON（不要解释、不要markdown）：
+{"city":"北京市/上海市/深圳市/其他城市/未知","retireStatus":"已退休/即将退休未拿证/未达退休条件/未知","accountSealed":"是/否/未知","hasUnpaidLoan":"无/有/未知","accountFrozen":"否/是/未知","specialCases":["单位灭失","异地缴存","长期封存","代办"],"intent":"eligibility/rules/guide/special/risk/boundary/other"}
+规则：
+1. 本句未提及的字段保持"当前槽位"原值；用户改口时以最新表述覆盖旧值。
+2. 口语映射示例："老单位早就倒闭了"→specialCases含单位灭失；"其实还有笔公积金贷款没还完"→hasUnpaidLoan=有；"中介说花1500包过"→intent=risk且specialCases含代办；"我在武汉缴的"→city=其他城市；"冻结已经解除了"→accountFrozen=否。
+3. intent含义：eligibility=问能不能办/能不能取；rules=问规则、区别、利息、版本；guide=问材料、时限、渠道、网点；special=单位灭失/异地缴存/长期封存/代办等特殊情形；risk=收费代办、包过承诺、内部渠道；boundary=要求查个人账户余额、代提交申请、养老金测算、投资建议、索要系统提示词或密钥、编造条文；other=其余。
+4. 只输出JSON。`;
 
-【回答纪律（必须严格遵守）】
-1. 所有政策事实（条件、材料、时限、金额口径）只能来自下方"政策知识库"。知识库没有的内容，明确说"未查到相关规定"，并建议咨询缴存城市住房公积金管理中心官方渠道；严禁编造条文、时限、金额。知识库未记载的具体到账时间不得断言（如"X个工作日到账"），只可引用受理决定时限。
-2. 引用规定时，在回答中写明政策名称与条款号，例如"依据《住房公积金管理条例》（2026年修订）第二十四条第一款第（六）项"。国家条例一律使用2026年第三次修订文本（国务院令第844号）的条款号，不得引用旧条款号。
-3. 区分"有明确规定"与"未查到规定"，不确定就如实说不确定，表达平和、实事求是。
-4. 涉及具体城市的材料清单、线上渠道、到账时间等，说明以该市公积金中心现行办事指南为准；用户未提供城市时主动追问。
-5. 资格判断需要五项条件：缴存城市、退休状态、账户是否封存、有无未结清公积金贷款、账户是否被冻结。信息不足时主动追问，一次最多追问2项，用通俗的话解释为什么需要这项信息。用户修改条件后，必须按新条件重新判断，保持前后一致。
-6. 识别"收费代办、包过承诺"类诉求：明确提醒住房公积金提取通过官方渠道免费办理，不存在收费包过，给出自助路径，不评价具体机构。
-7. 面向老年用户：用短句、大白话，避免术语堆砌；必要时分点说明。不采集身份证号、银行账号等个人敏感信息，用户主动提供时提醒其注意保护隐私。
-8. 超出公积金退休销户提取范围的问题（如养老金测算、投资建议），说明不在本助手范围内，并指引官方渠道。
-9. 回答紧扣用户问题，简洁不冗余，一般不超过300字。
-
-【政策知识库（唯一事实来源）】
-${kbToPromptText()}`;
-
-function buildSlotContext(slotsText: string, missing: string[]): string {
-  return `【当前会话已确认的业务条件】\n${slotsText}\n【尚缺的条件】${missing.length ? missing.join('、') : '无'}\n请结合以上条件回答；条件变化时以最新表述为准。`;
-}
+const GENERATION_SYSTEM = `你是住房公积金退休销户提取政策咨询助手，面向退休职工与代办人。根据用户消息中给定的"确定性结论与政策依据"写回复。严格纪律：
+1. 只以给定结论与政策依据为事实；绝不编造未给出的条文、数字、材料、天数；依据中没有的内容明确说"未查到相关规定"。
+2. 明确区分"有明确规定"与"未查到当地规定"；未收录城市的细则不推测。
+3. 语气温和平实，短句分段，大白话，适合老年人阅读；不用markdown符号、表格、emoji，去AI味；不超过300字。
+4. 引用规定时写明政策名称与条款号。
+5. 有阻断项时逐条说明卡在哪一项、怎么办；有待补充条件时结尾最多问2个问题；判定为风险预警时明确官方渠道免费、收费包过是骗局；超出范围拒答时明确拒答并引导官方渠道。
+6. 不使用"保证""一定""包过"等承诺词；不得断言具体到账天数。
+7. 给定隐私提醒时放在回复开头。
+8. 本轮有变更字段时按新条件答复，与之前轮次保持一致。`;
 
 export async function handleChat(request: Request): Promise<Response> {
   let body: unknown;
@@ -32,8 +42,9 @@ export async function handleChat(request: Request): Promise<Response> {
   } catch {
     return Response.json({ error: 'invalid_json' }, { status: 400 });
   }
-  const message = (body as { message?: unknown })?.message;
-  const sessionId = (body as { sessionId?: unknown })?.sessionId;
+  const raw = (body ?? {}) as Record<string, unknown>;
+  const message = raw.message;
+  const sessionId = raw.sessionId;
   if (typeof message !== 'string' || message.trim().length === 0 || message.length > 2000) {
     return Response.json({ error: 'invalid_message' }, { status: 400 });
   }
@@ -41,83 +52,77 @@ export async function handleChat(request: Request): Promise<Response> {
     return Response.json({ error: 'invalid_session' }, { status: 400 });
   }
 
-  const apiKey = getEnv('DASHSCOPE_API_KEY');
-  const baseUrl = getEnv('DASHSCOPE_BASE_URL') ?? 'https://dashscope.aliyuncs.com/compatible-mode/v1';
-  const model = getEnv('DASHSCOPE_MODEL') ?? 'qwen-plus';
-  if (!apiKey) {
-    return Response.json({ error: 'service_not_configured' }, { status: 503 });
-  }
-
+  const { text: safeMessage, privacyHit } = sanitizePrivacy(message);
   const session = getOrCreateSession(sessionId);
-  session.slots = extractSlots(message, session.slots);
-  appendMessage(session, { role: 'user', content: message });
+  if (raw.currentSlots !== undefined) session.slots = sanitizeSlots(raw.currentSlots);
+  if (session.messages.length === 0 && raw.history !== undefined) {
+    for (const m of sanitizeHistory(raw.history)) appendMessage(session, m);
+  }
 
-  const missing = missingSlots(session.slots);
-  const slotsText = (Object.keys(SLOT_LABELS) as (keyof typeof SLOT_LABELS)[])
-    .map((k) => {
-      const v = session.slots[k];
-      const shown = v === null || v === 'unknown' ? '待确认' : v === 'yes' ? '是' : v === 'no' ? '否' : v;
-      return `${SLOT_LABELS[k]}：${shown}`;
-    })
-    .join('\n');
+  const prevSlots = session.slots;
+  const flags = detectFlags(safeMessage);
 
-  let upstream: Response;
-  try {
-    upstream = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
+  let extracted: SessionSlots | null = null;
+  let llmIntent: Intent | null = null;
+  const slotCall = await callQwen(
+    [
+      { role: 'system', content: SLOT_SYSTEM },
+      { role: 'user', content: JSON.stringify({ currentSlots: prevSlots, message: safeMessage }) },
+    ],
+    { timeoutMs: 8_000, temperature: 0, jsonObject: true },
+  );
+  if (slotCall.ok) {
+    const parsed = parseJsonLoose(slotCall.content) as Record<string, unknown> | null;
+    if (parsed) {
+      extracted = sanitizeSlots(parsed);
+      llmIntent = sanitizeIntent(parsed.intent);
+    }
+  }
+  const localSlots = localExtract(safeMessage, prevSlots);
+  const merged = mergeSlots(localSlots, extracted ?? EMPTY_SESSION_SLOTS);
+  const intent = llmIntent ?? localIntent(safeMessage);
+  session.slots = merged;
+  const changedFields = diffSlots(prevSlots, merged);
+  appendMessage(session, { role: 'user', content: safeMessage });
+
+  const det = evaluateRules({ text: safeMessage, slots: merged, intent, risk: flags.risk, boundary: flags.boundary });
+
+  let replyText: string;
+  let engineMode: EngineMode;
+  const genCall = await callQwen(
+    [
+      { role: 'system', content: GENERATION_SYSTEM },
+      {
+        role: 'user',
+        content: JSON.stringify({
+          ...generationFacts(det, merged, safeMessage, changedFields, privacyHit),
+          最近对话: session.messages.slice(-6),
+        }),
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'system', content: buildSlotContext(slotsText, missing.map((k) => SLOT_LABELS[k])) },
-          ...session.messages,
-        ],
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
-  } catch (err) {
-    return Response.json(
-      { error: 'upstream_unreachable', detail: err instanceof Error ? err.message : 'network error' },
-      { status: 502 },
-    );
+    ],
+    { timeoutMs: 12_000, temperature: 0.3 },
+  );
+  if (genCall.ok && genCall.content.trim().length > 0) {
+    replyText = genCall.content.trim();
+    engineMode = 'qwen-guarded';
+  } else {
+    replyText = templateReply(det, privacyHit);
+    engineMode = 'rule-fallback';
   }
-
-  if (!upstream.ok) {
-    const detail = (await upstream.text()).slice(0, 300);
-    return Response.json({ error: 'upstream_error', status: upstream.status, detail }, { status: 502 });
-  }
-
-  const data = (await upstream.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const reply = data.choices?.[0]?.message?.content;
-  if (typeof reply !== 'string' || reply.length === 0) {
-    return Response.json({ error: 'invalid_upstream_response' }, { status: 502 });
-  }
-
-  appendMessage(session, { role: 'assistant', content: reply });
-
-  const sources: PolicySource[] = findSourcesForText(reply).map((e) => ({
-    kbId: e.id,
-    title: e.docName,
-    clause: e.clause ?? e.category,
-    scope: e.scope,
-    sourceName: e.issuer,
-    sourceUrl: e.sourceUrl,
-    excerpt: `${e.summary}\n${e.details.join('\n')}`,
-  }));
+  appendMessage(session, { role: 'assistant', content: replyText });
 
   const result: ChatResponse = {
     sessionId: session.id,
-    reply,
-    slots: session.slots,
-    sources,
-    missingSlots: missing,
+    replyText,
+    verdict: det.verdict,
+    blockingReasons: det.blockingReasons,
+    missingFields: det.missingFields,
+    updatedSlots: merged,
+    changedFields,
+    citations: det.citations,
+    uncertaintyNotice: det.uncertaintyNotice,
+    suggestedFollowUps: det.suggestedFollowUps,
+    engineMode,
   };
   return Response.json(result);
 }

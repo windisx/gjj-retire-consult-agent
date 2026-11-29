@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ClipboardCheck, Landmark, MessageCircle } from 'lucide-react';
-import type { Slots } from '../shared/types.ts';
-import { EMPTY_SLOTS } from '../shared/types.ts';
+import type { SessionSlots } from '../shared/types.ts';
+import { EMPTY_SESSION_SLOTS } from '../shared/types.ts';
 import { sendChat } from './lib/api.ts';
 import ChatPanel from './components/ChatPanel.tsx';
 import type { UiMessage } from './components/ChatPanel.tsx';
@@ -11,7 +11,7 @@ import SelfTestDashboard from './components/SelfTestDashboard.tsx';
 export default function App() {
   const [tab, setTab] = useState<'chat' | 'selftest'>('chat');
   const [messages, setMessages] = useState<UiMessage[]>([]);
-  const [slots, setSlots] = useState<Slots>({ ...EMPTY_SLOTS });
+  const [slots, setSlots] = useState<SessionSlots>({ ...EMPTY_SESSION_SLOTS, specialCases: [] });
   const [sessionId, setSessionId] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,12 +21,18 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const res = await sendChat(text, sessionId);
+      const res = await sendChat(text, sessionId, slots);
       setSessionId(res.sessionId);
-      setSlots(res.slots);
+      setSlots(res.updatedSlots);
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: res.reply, sources: res.sources },
+        {
+          role: 'assistant',
+          content: res.replyText,
+          sources: res.citations,
+          verdict: res.verdict,
+          engineMode: res.engineMode,
+        },
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : '网络异常，请稍后重试。');

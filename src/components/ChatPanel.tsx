@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, Send } from 'lucide-react';
-import type { PolicySource } from '../../shared/types.ts';
+import type { EngineMode, PolicySource, Verdict } from '../../shared/types.ts';
 import SourceCard from './SourceCard.tsx';
 
 export interface UiMessage {
   role: 'user' | 'assistant';
   content: string;
   sources?: PolicySource[];
+  verdict?: Verdict;
+  engineMode?: EngineMode;
 }
+
+const VERDICT_COLORS: Record<Verdict, string> = {
+  可办理: '#15803d',
+  需补充信息: '#b45309',
+  暂不能办理: '#b91c1c',
+  风险预警: '#b91c1c',
+  超出范围拒答: '#6b7280',
+  政策解答: '#1d4ed8',
+};
 
 const QUICK_QUESTIONS = [
   '我退休了，能把公积金全部取出来吗？',
@@ -83,6 +94,23 @@ export default function ChatPanel({ messages, loading, error, onSend }: Props) {
           {messages.map((m, i) => (
             <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
               <div className="max-w-[85%] space-y-2">
+                {m.role === 'assistant' && m.verdict && (
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    <span
+                      className="px-2 py-0.5"
+                      style={{
+                        color: VERDICT_COLORS[m.verdict],
+                        border: `1px solid ${VERDICT_COLORS[m.verdict]}`,
+                        borderRadius: 'var(--site-radius)',
+                      }}
+                    >
+                      {m.verdict}
+                    </span>
+                    {m.engineMode === 'rule-fallback' && (
+                      <span style={{ color: 'var(--site-muted)' }}>模型暂不可用，已切换规则模板回复</span>
+                    )}
+                  </p>
+                )}
                 <div
                   className="whitespace-pre-wrap px-4 py-3"
                   style={{
