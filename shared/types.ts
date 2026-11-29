@@ -52,6 +52,24 @@ export interface ChatResponse {
   missingSlots: (keyof Slots)[];
 }
 
+export type PolicyScope = '全国通用' | '北京市' | '上海市' | '深圳市';
+
+export type PolicyCategory = 'national' | 'city' | 'concept' | 'special' | 'anti-fraud' | 'fallback';
+
+export interface PolicyDocEntry {
+  id: string;
+  category: PolicyCategory;
+  scope: PolicyScope;
+  docName: string;
+  issuer: string;
+  sourceUrl: string;
+  summary: string;
+  details: string[];
+  updatedNote: string;
+  clause?: string;
+  keywords: string[];
+}
+
 export interface HealthResponse {
   ok: boolean;
   service: string;

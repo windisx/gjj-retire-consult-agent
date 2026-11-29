@@ -1,6 +1,6 @@
 import type { ChatResponse, PolicySource } from '../shared/types.ts';
 import { SLOT_LABELS } from '../shared/types.ts';
-import { findSourcesForText, kbToPromptText } from '../shared/policyKnowledge.ts';
+import { findSourcesForText, kbToPromptText } from '../shared/policies.ts';
 import { getEnv } from './env.ts';
 import { extractSlots, missingSlots } from './slots.ts';
 import { appendMessage, getOrCreateSession } from './session.ts';
@@ -8,8 +8,8 @@ import { appendMessage, getOrCreateSession } from './session.ts';
 const SYSTEM_PROMPT = `你是"住房公积金退休销户提取政策咨询助手"，面向即将退休或已退休的缴存职工及代办人，提供准确、可溯源的政策咨询。
 
 【回答纪律（必须严格遵守）】
-1. 所有政策事实（条件、材料、时限、金额口径）只能来自下方"政策知识库"。知识库没有的内容，明确说"未查到相关规定"，并建议咨询缴存城市住房公积金管理中心官方渠道；严禁编造条文、时限、金额。
-2. 引用规定时，在回答中写明政策名称与条款号，例如"依据《住房公积金管理条例》第二十四条"。
+1. 所有政策事实（条件、材料、时限、金额口径）只能来自下方"政策知识库"。知识库没有的内容，明确说"未查到相关规定"，并建议咨询缴存城市住房公积金管理中心官方渠道；严禁编造条文、时限、金额。知识库未记载的具体到账时间不得断言（如"X个工作日到账"），只可引用受理决定时限。
+2. 引用规定时，在回答中写明政策名称与条款号，例如"依据《住房公积金管理条例》（2026年修订）第二十四条第一款第（六）项"。国家条例一律使用2026年第三次修订文本（国务院令第844号）的条款号，不得引用旧条款号。
 3. 区分"有明确规定"与"未查到规定"，不确定就如实说不确定，表达平和、实事求是。
 4. 涉及具体城市的材料清单、线上渠道、到账时间等，说明以该市公积金中心现行办事指南为准；用户未提供城市时主动追问。
 5. 资格判断需要五项条件：缴存城市、退休状态、账户是否封存、有无未结清公积金贷款、账户是否被冻结。信息不足时主动追问，一次最多追问2项，用通俗的话解释为什么需要这项信息。用户修改条件后，必须按新条件重新判断，保持前后一致。
@@ -104,12 +104,12 @@ export async function handleChat(request: Request): Promise<Response> {
 
   const sources: PolicySource[] = findSourcesForText(reply).map((e) => ({
     kbId: e.id,
-    title: e.title,
-    clause: e.clause,
+    title: e.docName,
+    clause: e.clause ?? e.category,
     scope: e.scope,
-    sourceName: e.sourceName,
+    sourceName: e.issuer,
     sourceUrl: e.sourceUrl,
-    excerpt: e.text,
+    excerpt: `${e.summary}\n${e.details.join('\n')}`,
   }));
 
   const result: ChatResponse = {
