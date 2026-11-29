@@ -1,5 +1,5 @@
-import type { ChatMessage, SessionSlots } from '../shared/types.ts';
-import { EMPTY_SESSION_SLOTS } from '../shared/types.ts';
+import type { ChatMessage, SessionSlots } from './shared/types.ts';
+import { EMPTY_SESSION_SLOTS } from './shared/types.ts';
 
 export interface Session {
   id: string;

@@ -1,4 +1,4 @@
-import type { ApiErrorBody, ChatResponse, HealthResponse, SessionSlots } from '../../shared/types.ts';
+import type { ApiErrorBody, ChatResponse, HealthResponse, SessionSlots } from '../../api/shared/types.ts';
 
 const BASE = import.meta.env.DEV ? '/api' : '/functions/v1/app/api';
 

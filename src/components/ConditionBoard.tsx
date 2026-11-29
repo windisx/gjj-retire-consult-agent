@@ -10,8 +10,8 @@ import {
   Snowflake,
   Users,
 } from 'lucide-react';
-import type { SessionSlots, SpecialCase } from '../../shared/types.ts';
-import { SLOT_LABELS } from '../../shared/types.ts';
+import type { SessionSlots, SpecialCase } from '../../api/shared/types.ts';
+import { SLOT_LABELS } from '../../api/shared/types.ts';
 
 const ICONS = {
   city: MapPin,

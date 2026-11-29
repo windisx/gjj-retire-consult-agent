@@ -1,5 +1,5 @@
 import { BookOpen, ExternalLink } from 'lucide-react';
-import type { PolicySource } from '../../shared/types.ts';
+import type { PolicySource } from '../../api/shared/types.ts';
 
 export default function SourceCard({ source }: { source: PolicySource }) {
   return (

@@ -9,10 +9,10 @@ import type {
   SpecialCase,
   Verdict,
   YesNoUnknown,
-} from '../../shared/types.ts';
-import { EMPTY_SESSION_SLOTS, SLOT_LABELS } from '../../shared/types.ts';
-import { POLICY_DOCS } from '../../shared/policies.ts';
-import type { PolicyDocEntry } from '../../shared/types.ts';
+} from '../shared/types.ts';
+import { EMPTY_SESSION_SLOTS, SLOT_LABELS } from '../shared/types.ts';
+import { POLICY_DOCS } from '../shared/policies.ts';
+import type { PolicyDocEntry } from '../shared/types.ts';
 
 const CITY_VALUES: CitySlot[] = ['北京市', '上海市', '深圳市', '其他城市', '未知'];
 const RETIRE_VALUES: RetireStatus[] = ['已退休', '即将退休未拿证', '未达退休条件', '未知'];

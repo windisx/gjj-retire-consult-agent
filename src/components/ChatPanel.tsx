@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Info, Loader2, Send } from 'lucide-react';
-import type { EngineMode, PolicySource, SessionSlots, Verdict } from '../../shared/types.ts';
-import { SLOT_LABELS } from '../../shared/types.ts';
+import type { EngineMode, PolicySource, SessionSlots, Verdict } from '../../api/shared/types.ts';
+import { SLOT_LABELS } from '../../api/shared/types.ts';
 import SourceCard from './SourceCard.tsx';
 import TtsButton from './TtsButton.tsx';
 

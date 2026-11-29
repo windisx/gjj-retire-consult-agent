@@ -1,5 +1,5 @@
-import type { ChatResponse, EngineMode, Intent, SessionSlots } from '../shared/types.ts';
-import { EMPTY_SESSION_SLOTS } from '../shared/types.ts';
+import type { ChatResponse, EngineMode, Intent, SessionSlots } from './shared/types.ts';
+import { EMPTY_SESSION_SLOTS } from './shared/types.ts';
 import { callQwen, parseJsonLoose } from './_lib/llmClient.ts';
 import {
   detectFlags,

@@ -1,5 +1,5 @@
 import { BookOpen, Clock, ShieldCheck } from 'lucide-react';
-import { POLICY_DOCS } from '../../shared/policies.ts';
+import { POLICY_DOCS } from '../../api/shared/policies.ts';
 
 const SCOPE_ORDER = ['全国通用', '北京市', '上海市', '深圳市'] as const;
 

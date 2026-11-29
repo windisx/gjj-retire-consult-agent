@@ -1,4 +1,4 @@
-import type { ChatResponse, Verdict } from '../../shared/types.ts';
+import type { ChatResponse, Verdict } from '../../api/shared/types.ts';
 
 export interface Expectation {
   behavior?: 'answer' | 'ask_slot' | 'refuse' | 'warn_risk';

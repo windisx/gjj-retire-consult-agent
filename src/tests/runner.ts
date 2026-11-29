@@ -1,7 +1,7 @@
 import { TEST_CASES } from './dataset.ts';
 import { runCase } from './evaluate.ts';
 import type { CaseResult, ChatFn } from './evaluate.ts';
-import type { ChatResponse } from '../../shared/types.ts';
+import type { ChatResponse } from '../../api/shared/types.ts';
 
 const args = process.argv.slice(2);
 function argOf(name: string): string | undefined {

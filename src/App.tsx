@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, ClipboardCheck, Landmark, MessageCircle } from 'lucide-react';
-import type { SessionSlots, SpecialCase } from '../shared/types.ts';
-import { EMPTY_SESSION_SLOTS } from '../shared/types.ts';
+import type { SessionSlots, SpecialCase } from '../api/shared/types.ts';
+import { EMPTY_SESSION_SLOTS } from '../api/shared/types.ts';
 import { sendChat } from './lib/api.ts';
 import ChatPanel from './components/ChatPanel.tsx';
 import type { UiMessage } from './components/ChatPanel.tsx';
