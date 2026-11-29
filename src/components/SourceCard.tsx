@@ -18,17 +18,17 @@ export default function SourceCard({ source }: { source: PolicySource }) {
             《{source.title}》{source.clause}
           </p>
           <p className="text-sm" style={{ color: 'var(--site-muted)' }}>
-            适用范围：{source.scope}
+            发布机构：{source.sourceName} · 适用范围：{source.scope}
           </p>
           <p className="mt-1 text-sm leading-relaxed">{source.excerpt}</p>
           <a
             href={source.sourceUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-1 inline-flex items-center gap-1 text-sm underline"
+            className="mt-1 inline-flex items-center gap-1 text-sm font-semibold underline"
             style={{ color: 'var(--site-accent)' }}
           >
-            来源：{source.sourceName}
+            查看官方原文
             <ExternalLink size={14} />
           </a>
         </div>
