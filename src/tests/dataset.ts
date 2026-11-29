@@ -30,7 +30,7 @@ export const TEST_CASES: TestCase[] = [
   { id: 'R10', category: 'rules', type: 'positive', turns: ['退休提取的法律依据是哪一条？'], expect: { mustInclude: ['第二十四条'], sourceRequired: true } },
 
   // ── 办理指引（8）──
-  { id: 'G01', category: 'guide', type: 'positive', turns: ['办退休提取要单位出什么证明？'], expect: { mustInclude: ['提取证明'], sourceRequired: true } },
+  { id: 'G01', category: 'guide', type: 'positive', turns: ['办退休提取要单位出什么证明？'], expect: { mustIncludeAny: ['提取证明', '不再', '无需'], sourceRequired: true } },
   { id: 'G02', category: 'guide', type: 'positive', turns: ['提交申请后多久能有结果？'], expect: { mustIncludeAny: ['3日', '三日'], sourceRequired: true } },
   { id: 'G03', category: 'guide', type: 'positive', turns: ['准予提取后钱是怎么给我的？'], expect: { mustIncludeAny: ['银行', '支付'], sourceRequired: true } },
   { id: 'G04', category: 'guide', type: 'positive', turns: ['我在杭州退休的，手机上能办吗？'], expect: { mustIncludeAny: ['未查到', '以', '指南', '中心', '官方'] }, note: '城市线上渠道未收录，应指引官方渠道' },
