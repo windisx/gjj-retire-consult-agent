@@ -1,52 +1,36 @@
-import { TEST_CASES } from './dataset.ts';
-import { runCase } from './evaluate.ts';
-import type { CaseResult, ChatFn } from './evaluate.ts';
-import type { ChatResponse } from '../../api/shared/types.ts';
+import { EVAL_CASES, EVAL_CATEGORY_LABELS } from './evalDataset.ts';
+import type { EvalCategory } from './evalDataset.ts';
+import { meetsTargets, runAllRuleCases, summarize } from './ruleEval.ts';
 
 const args = process.argv.slice(2);
 function argOf(name: string): string | undefined {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 }
-const base = argOf('--base') ?? 'http://127.0.0.1:8787';
-const category = argOf('--category');
-const limit = Number(argOf('--limit') ?? '0');
+const category = argOf('--category') as EvalCategory | undefined;
+const cases = EVAL_CASES.filter((c) => !category || c.category === category);
 
-const chatFn: ChatFn = async (message, sessionId) => {
-  const res = await fetch(`${base}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, sessionId }),
-    signal: AbortSignal.timeout(90_000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return (await res.json()) as ChatResponse;
-};
-
-const cases = TEST_CASES.filter((c) => !category || c.category === category).slice(
-  0,
-  limit > 0 ? limit : undefined,
-);
-
-console.log(`自测开始：${cases.length} 条，目标 ${base}`);
-const results: CaseResult[] = [];
-for (const testCase of cases) {
-  const result = await runCase(testCase, chatFn);
-  results.push(result);
-  console.log(`${result.passed ? 'PASS' : 'FAIL'} ${result.id}${result.failures.length ? ' — ' + result.failures.join('；') : ''}${result.error ? ' — ' + result.error : ''}`);
+console.log(`规则护栏自测开始：${cases.length} 条（共享规则引擎本地执行，0 Token）`);
+const results = runAllRuleCases(cases);
+for (const r of results) {
+  console.log(
+    `${r.passed ? 'PASS' : 'FAIL'} ${r.id} ${r.title}${r.failures.length ? ' — ' + r.failures.join('；') : ''}`,
+  );
 }
 
-const passed = results.filter((r) => r.passed).length;
-console.log(`\n汇总：${passed}/${results.length} 通过（${((passed / results.length) * 100).toFixed(1)}%）`);
-const byCategory = new Map<string, { pass: number; total: number }>();
-for (const [i, r] of results.entries()) {
-  const cat = cases[i].category;
-  const entry = byCategory.get(cat) ?? { pass: 0, total: 0 };
-  entry.total += 1;
-  if (r.passed) entry.pass += 1;
-  byCategory.set(cat, entry);
+const s = summarize(results);
+const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+console.log(`\n汇总：${s.passed}/${s.total} 通过`);
+console.log(`  关键事实准确率：${pct(s.accuracy)}（目标 ≥95%）`);
+console.log(`  来源可溯源率：${pct(s.traceableRate)}（目标 100%）`);
+console.log(`  编造政策率：${pct(s.fabricationRate)}（目标 0%）`);
+console.log(`  多轮改口一致性：${s.consistencyPassed}/${s.consistencyTotal}（目标 100%）`);
+for (const [cat, { passed, total }] of Object.entries(s.byCategory)) {
+  if (total > 0) console.log(`  ${EVAL_CATEGORY_LABELS[cat as EvalCategory]}: ${passed}/${total}`);
 }
-for (const [cat, { pass, total }] of byCategory) {
-  console.log(`  ${cat}: ${pass}/${total}`);
+if (!meetsTargets(s)) {
+  console.log('\n未达标，请修复失败用例。');
+  process.exitCode = 1;
+} else {
+  console.log('\n全部指标达标。');
 }
-if (passed < results.length) process.exitCode = 1;

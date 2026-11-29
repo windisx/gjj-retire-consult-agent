@@ -8,7 +8,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     proxy: {
-      '/api': 'http://127.0.0.1:8787',
+      '/api/chat': 'http://127.0.0.1:8787',
+      '/api/health': 'http://127.0.0.1:8787',
       '/functions/v1/app': 'http://127.0.0.1:8787',
     },
   },

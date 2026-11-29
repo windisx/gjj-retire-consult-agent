@@ -10,7 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "selftest": "node --env-file=.env.local src/tests/runner.ts"
+    "selftest": "node src/tests/runner.ts"
   },
   "dependencies": {
     "lucide-react": "^0.525.0",
