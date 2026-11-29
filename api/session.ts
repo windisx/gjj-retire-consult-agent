@@ -1,10 +1,10 @@
-import type { ChatMessage, Slots } from '../shared/types.ts';
-import { EMPTY_SLOTS } from '../shared/types.ts';
+import type { ChatMessage, SessionSlots } from '../shared/types.ts';
+import { EMPTY_SESSION_SLOTS } from '../shared/types.ts';
 
 export interface Session {
   id: string;
   messages: ChatMessage[];
-  slots: Slots;
+  slots: SessionSlots;
   updatedAt: number;
 }
 
@@ -18,7 +18,7 @@ export function getOrCreateSession(id?: string): Session {
   const session: Session = {
     id: id ?? crypto.randomUUID(),
     messages: [],
-    slots: { ...EMPTY_SLOTS },
+    slots: { ...EMPTY_SESSION_SLOTS, specialCases: [] },
     updatedAt: Date.now(),
   };
   sessions.set(session.id, session);
