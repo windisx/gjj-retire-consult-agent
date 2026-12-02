@@ -15,6 +15,9 @@ build/
 *.key
 *.pem
 
+# Local original screenshots (README uses compressed jpg versions in assset/)
+assset/*.png
+
 # Editor & OS
 .DS_Store
 Thumbs.db
